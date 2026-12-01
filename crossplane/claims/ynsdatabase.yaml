@@ -1,0 +1,9 @@
+apiVersion: platform.hooli.tech/v1alpha1
+kind: XNoSQLTableClaim
+metadata:
+  name: ynsdatabase
+spec:
+  location: EU
+  providerName: default
+  hashKey: id
+  billingMode: PAY_PER_REQUEST
