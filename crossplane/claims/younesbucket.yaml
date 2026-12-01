@@ -7,4 +7,3 @@ spec:
   providerName: default
   versioning: true
   acl: private
-  tags: 
