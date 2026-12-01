@@ -1,0 +1,10 @@
+apiVersion: platform.hooli.tech/v1alpha1
+kind: XBucketClaim
+metadata:
+  name: younesbucket
+spec:
+  location: EU
+  providerName: default
+  versioning: true
+  acl: private
+  tags: 
