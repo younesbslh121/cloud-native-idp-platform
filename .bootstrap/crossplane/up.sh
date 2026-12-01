@@ -12,7 +12,7 @@ fi
 
 NS=crossplane-system
 REQUIRED_PROVIDERS=("provider-kubernetes" "provider-aws-sqs" "provider-aws-s3" "provider-aws-dynamodb" "provider-aws-sns" "provider-aws-lambda" "provider-aws-iam")
-TIMEOUT=600
+TIMEOUT=3600
 INTERVAL=5
 ELAPSED=0
 

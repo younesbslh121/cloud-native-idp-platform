@@ -24,7 +24,7 @@ kubectl wait deployment/kyverno-admission-controller \
 
 echo "Ensuring all Kyverno pods are ready..."
 while true; do
-    READY=$(kubectl get pods -n "$NS" -o jsonpath='{.items[*].status.containerStatuses[*].ready}' | tr " " "\n" | grep -c false || true)
+    READY=$(kubectl get pods -n "$NS" --field-selector=status.phase!=Succeeded -o jsonpath='{.items[*].status.containerStatuses[*].ready}' | tr " " "\n" | grep -c false || true)
     if [[ "$READY" -eq 0 ]]; then
         break
     fi
