@@ -1,0 +1,10 @@
+apiVersion: platform.hooli.tech/v1alpha1
+kind: XNoSQLTableClaim
+metadata:
+  name: ${{values.tableName}}
+spec:
+  location: ${{values.location}}
+  providerName: ${{values.providerName}}
+  hashKey: ${{values.hashKey}}
+  billingMode: ${{values.billingMode}}
+  tags: ${{values.tags}}

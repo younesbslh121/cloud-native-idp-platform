@@ -1,0 +1,117 @@
+apiVersion: scaffolder.backstage.io/v1beta3
+kind: Template
+metadata:
+  name: create-xfunction-claim
+  title: Create Lambda Function
+  description: Creates a Crossplane XFunctionClaim for an AWS Lambda function (with IAM role) and opens a PR with the YAML.
+spec:
+  owner: guests
+  type: infrastructure
+
+  parameters:
+    - title: Lambda Function Configuration
+      required: [functionName, location, providerName, s3Bucket, s3Key]
+      properties:
+        functionName:
+          type: string
+          title: Function name
+          pattern: '^[a-z0-9]+(-[a-z0-9]+)*$'
+          description: Must be in kebab-case (e.g. "my-lambda-function")
+          errorMessage: Function name must be in kebab-case.
+        location:
+          type: string
+          title: Location
+          enum: [EU, US]
+        providerName:
+          type: string
+          title: Provider Name
+          description: Select the AWS provider configuration to use.
+          enum:
+            - default
+          enumNames:
+            - AWS (Real)
+        runtime:
+          type: string
+          title: Runtime
+          enum:
+            - python3.12
+            - nodejs20.x
+            - provided.al2023
+          default: python3.12
+        handler:
+          type: string
+          title: Handler
+          default: index.handler
+          description: Function entrypoint (e.g. index.handler or main.lambda_handler).
+        s3Bucket:
+          type: string
+          title: S3 Code Bucket
+          description: Existing S3 bucket name containing the .zip deployment package.
+        s3Key:
+          type: string
+          title: S3 Code Key
+          description: S3 object key for the .zip deployment package (e.g. builds/app.zip).
+        memorySize:
+          type: integer
+          title: Memory Size (MB)
+          default: 128
+          description: Memory in MB (128 to 512 MB allowed by Free Tier policy).
+        timeout:
+          type: integer
+          title: Timeout (seconds)
+          default: 10
+          description: Execution timeout in seconds (1 to 30s).
+        tags:
+          type: object
+          title: Tags (optional)
+          description: Key-value tags to help identify or categorize the function.
+          additionalProperties:
+            type: string
+          default: {}
+
+  steps:
+    - id: fetch-template
+      name: Render local XFunctionClaim template
+      action: fetch:template
+      input:
+        url: ./skeleton
+        targetPath: ./output
+        values:
+          functionName: ${{ parameters.functionName }}
+          location: ${{ parameters.location }}
+          providerName: ${{ parameters.providerName }}
+          runtime: ${{ parameters.runtime }}
+          handler: ${{ parameters.handler }}
+          s3Bucket: ${{ parameters.s3Bucket }}
+          s3Key: ${{ parameters.s3Key }}
+          memorySize: ${{ parameters.memorySize }}
+          timeout: ${{ parameters.timeout }}
+          tags: ${{ parameters.tags }}
+
+    - id: publish-pr
+      name: Publish to GitHub
+      action: publish:github:pull-request
+      input:
+        repoUrl: github.com?repo=cloud-native-idp-platform&owner=younesbslh121
+        branchName: feature/add-xfunction-${{ parameters.functionName }}
+        title: 'feat(lambda): add claim for ${{ parameters.functionName }}'
+        description: |
+          This PR was automatically created via [Backstage Scaffolder](https://backstage.io/).
+
+          A new **XFunctionClaim** has been scaffolded:
+
+          - **Function Name**: `${{ parameters.functionName }}`
+          - **Location**: `${{ parameters.location }}`
+          - **Runtime**: `${{ parameters.runtime }}`
+          - **Memory**: `${{ parameters.memorySize }} MB`
+          - **Timeout**: `${{ parameters.timeout }}s`
+
+          > Tags and additional configuration can be found in the generated YAML file.
+        sourcePath: ./output
+        targetPath: crossplane/claims
+
+  output:
+    links:
+      - title: View Pull Request
+        icon: github
+        url: ${{ steps['publish-pr'].output.remoteUrl }}

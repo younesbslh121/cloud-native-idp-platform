@@ -1,0 +1,83 @@
+apiVersion: scaffolder.backstage.io/v1beta3
+kind: Template
+metadata:
+  name: create-xnotification-claim
+  title: Create SNS Topic
+  description: Creates a Crossplane XNotificationClaim for an AWS SNS topic and opens a PR with the YAML.
+spec:
+  owner: guests
+  type: infrastructure
+
+  parameters:
+    - title: SNS Topic Configuration
+      required: [topicName, location, providerName]
+      properties:
+        topicName:
+          type: string
+          title: Topic name
+          pattern: '^[a-z0-9]+(-[a-z0-9]+)*$'
+          description: Must be in kebab-case (e.g. "my-topic-name")
+          errorMessage: Topic name must be in kebab-case.
+        location:
+          type: string
+          title: Location
+          enum: [EU, US]
+        providerName:
+          type: string
+          title: Provider Name
+          description: Select the AWS provider configuration to use.
+          enum:
+            - default
+          enumNames:
+            - AWS (Real)
+        displayName:
+          type: string
+          title: Display Name
+          description: Human-readable name for the topic (optional).
+        tags:
+          type: object
+          title: Tags (optional)
+          description: Key-value tags to help identify or categorize the topic.
+          additionalProperties:
+            type: string
+          default: {}
+
+  steps:
+    - id: fetch-template
+      name: Render local XNotificationClaim template
+      action: fetch:template
+      input:
+        url: ./skeleton
+        targetPath: ./output
+        values:
+          topicName: ${{ parameters.topicName }}
+          location: ${{ parameters.location }}
+          providerName: ${{ parameters.providerName }}
+          displayName: ${{ parameters.displayName }}
+          tags: ${{ parameters.tags }}
+
+    - id: publish-pr
+      name: Publish to GitHub
+      action: publish:github:pull-request
+      input:
+        repoUrl: github.com?repo=cloud-native-idp-platform&owner=younesbslh121
+        branchName: feature/add-xnotification-${{ parameters.topicName }}
+        title: 'feat(sns): add claim for ${{ parameters.topicName }}'
+        description: |
+          This PR was automatically created via [Backstage Scaffolder](https://backstage.io/).
+
+          A new **XNotificationClaim** has been scaffolded:
+
+          - **Topic Name**: `${{ parameters.topicName }}`
+          - **Location**: `${{ parameters.location }}`
+          - **Display Name**: `${{ parameters.displayName }}`
+
+          > Tags and additional configuration can be found in the generated YAML file.
+        sourcePath: ./output
+        targetPath: crossplane/claims
+
+  output:
+    links:
+      - title: View Pull Request
+        icon: github
+        url: ${{ steps['publish-pr'].output.remoteUrl }}

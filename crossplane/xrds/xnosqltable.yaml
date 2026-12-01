@@ -1,0 +1,58 @@
+apiVersion: apiextensions.crossplane.io/v1
+kind: CompositeResourceDefinition
+metadata:
+  name: xnosqltables.platform.hooli.tech
+spec:
+  group: platform.hooli.tech
+  names:
+    kind: XNoSQLTable
+    plural: xnosqltables
+  versions:
+    - name: v1alpha1
+      schema:
+        openAPIV3Schema:
+          type: object
+          properties:
+            spec:
+              type: object
+              properties:
+                location:
+                  type: string
+                  oneOf:
+                    - pattern: "^EU$"
+                    - pattern: "^US$"
+                tags:
+                  type: object
+                  additionalProperties:
+                    type: string
+                hashKey:
+                  type: string
+                  description: "The attribute to use as the hash (partition) key"
+                rangeKey:
+                  type: string
+                  description: "The attribute to use as the range (sort) key (optional)"
+                billingMode:
+                  type: string
+                  enum:
+                    - PAY_PER_REQUEST
+                    - PROVISIONED
+                  default: PAY_PER_REQUEST
+                readCapacity:
+                  type: integer
+                  minimum: 1
+                  default: 5
+                writeCapacity:
+                  type: integer
+                  minimum: 1
+                  default: 5
+                providerName:
+                  type: string
+              required:
+                - location
+                - providerName
+                - hashKey
+      served: true
+      referenceable: true
+  claimNames:
+    kind: XNoSQLTableClaim
+    plural: xnosqltablesclaim

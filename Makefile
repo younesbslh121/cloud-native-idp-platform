@@ -31,7 +31,6 @@ up: check_bins
 
 	@./.bootstrap/argocd/up.sh
 	@./.bootstrap/backstage/up.sh
-	@./.bootstrap/localstack/up.sh
 	@./.bootstrap/crossplane/up.sh
 	@./.bootstrap/crossview/up.sh
 	@./.bootstrap/kyverno/up.sh
@@ -43,7 +42,7 @@ up: check_bins
 	@echo "Backstage is accessible at http://localhost:3000"
 	@echo "Argo CD is accessible at http://localhost:8080"
 	@echo "Crossview is accessible at http://localhost:3001"
-	@echo "LocalStack is accessible at http://localhost:4566 (Manage through the platform at: https://app.localstack.cloud/instances)"
+	@echo "AWS resources are provisioned in region: us-east-1 (Real AWS Free Tier)"
 
 down: check_bins
 	@echo "Deleting environment..."

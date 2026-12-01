@@ -1,0 +1,94 @@
+apiVersion: scaffolder.backstage.io/v1beta3
+kind: Template
+metadata:
+  name: create-xnosqltable-claim
+  title: Create DynamoDB Table
+  description: Creates a Crossplane XNoSQLTableClaim for an AWS DynamoDB table and opens a PR with the YAML.
+spec:
+  owner: guests
+  type: infrastructure
+
+  parameters:
+    - title: DynamoDB Table Configuration
+      required: [tableName, location, providerName, hashKey]
+      properties:
+        tableName:
+          type: string
+          title: Table name
+          pattern: '^[a-z0-9]+(-[a-z0-9]+)*$'
+          description: Must be in kebab-case (e.g. "my-table-name")
+          errorMessage: Table name must be in kebab-case.
+        location:
+          type: string
+          title: Location
+          enum: [EU, US]
+        providerName:
+          type: string
+          title: Provider Name
+          description: Select the AWS provider configuration to use.
+          enum:
+            - default
+          enumNames:
+            - AWS (Real)
+        hashKey:
+          type: string
+          title: Partition Key (Hash Key)
+          description: "The primary key attribute name for the table (e.g. 'id', 'userId')."
+          default: id
+        billingMode:
+          type: string
+          title: Billing Mode
+          enum:
+            - PAY_PER_REQUEST
+            - PROVISIONED
+          default: PAY_PER_REQUEST
+          description: "PAY_PER_REQUEST (on-demand) is recommended for Free Tier to avoid charges."
+        tags:
+          type: object
+          title: Tags (optional)
+          description: Key-value tags to help identify or categorize the table.
+          additionalProperties:
+            type: string
+          default: {}
+
+  steps:
+    - id: fetch-template
+      name: Render local XNoSQLTableClaim template
+      action: fetch:template
+      input:
+        url: ./skeleton
+        targetPath: ./output
+        values:
+          tableName: ${{ parameters.tableName }}
+          location: ${{ parameters.location }}
+          providerName: ${{ parameters.providerName }}
+          hashKey: ${{ parameters.hashKey }}
+          billingMode: ${{ parameters.billingMode }}
+          tags: ${{ parameters.tags }}
+
+    - id: publish-pr
+      name: Publish to GitHub
+      action: publish:github:pull-request
+      input:
+        repoUrl: github.com?repo=cloud-native-idp-platform&owner=younesbslh121
+        branchName: feature/add-xnosqltable-${{ parameters.tableName }}
+        title: 'feat(dynamodb): add claim for ${{ parameters.tableName }}'
+        description: |
+          This PR was automatically created via [Backstage Scaffolder](https://backstage.io/).
+
+          A new **XNoSQLTableClaim** has been scaffolded:
+
+          - **Table Name**: `${{ parameters.tableName }}`
+          - **Location**: `${{ parameters.location }}`
+          - **Hash Key**: `${{ parameters.hashKey }}`
+          - **Billing Mode**: `${{ parameters.billingMode }}`
+
+          > Tags and additional configuration can be found in the generated YAML file.
+        sourcePath: ./output
+        targetPath: crossplane/claims
+
+  output:
+    links:
+      - title: View Pull Request
+        icon: github
+        url: ${{ steps['publish-pr'].output.remoteUrl }}

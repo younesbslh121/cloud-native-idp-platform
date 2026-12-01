@@ -25,11 +25,11 @@ spec:
         providerName:
           type: string
           title: Provider Name
-          description: Select the provider to use for this queue.
+          description: Select the AWS provider configuration to use.
           enum:
             - default
           enumNames:
-            - Localstack
+            - AWS (Real)
         visibilityTimeoutSeconds:
           type: integer
           title: Visibility Timeout
@@ -67,7 +67,7 @@ spec:
       name: Publish to GitHub
       action: publish:github:pull-request
       input:
-        repoUrl: github.com?repo=platform-engineering-backstack&owner=wnqueiroz
+        repoUrl: github.com?repo=cloud-native-idp-platform&owner=younesbslh121
         branchName: feature/add-xqueue-${{ parameters.queueName }}
         title: 'feat(xqueue): add claim for ${{ parameters.queueName }}'
         description: |

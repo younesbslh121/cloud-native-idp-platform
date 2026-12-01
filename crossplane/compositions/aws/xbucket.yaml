@@ -1,0 +1,110 @@
+apiVersion: apiextensions.crossplane.io/v1
+kind: Composition
+metadata:
+  name: xbuckets.aws.platform.hooli.tech
+spec:
+  mode: Pipeline
+  pipeline:
+    - step: patch-and-transform
+      functionRef:
+        name: function-patch-and-transform
+      input:
+        apiVersion: pt.fn.crossplane.io/v1beta1
+        kind: Resources
+        resources:
+          - name: S3Bucket
+            base:
+              apiVersion: s3.aws.upbound.io/v1beta2
+              kind: Bucket
+              metadata:
+                name: crossplane-bucket
+              spec:
+                forProvider:
+                  region: us-east-1
+                  tags: {}
+                providerConfigRef:
+                  name: default
+            patches:
+              - type: FromCompositeFieldPath
+                fromFieldPath: "spec.location"
+                toFieldPath: "spec.forProvider.region"
+                transforms:
+                  - type: map
+                    map:
+                      EU: "eu-north-1"
+                      US: "us-east-1"
+              - type: FromCompositeFieldPath
+                fromFieldPath: "spec.tags"
+                toFieldPath: "spec.forProvider.tags"
+                policy:
+                  mergeOptions:
+                    strategy: MergeMap
+              - type: FromCompositeFieldPath
+                fromFieldPath: "spec.providerName"
+                toFieldPath: "spec.providerConfigRef.name"
+          - name: BucketVersioning
+            base:
+              apiVersion: s3.aws.upbound.io/v1beta1
+              kind: BucketVersioning
+              spec:
+                forProvider:
+                  region: us-east-1
+                  bucketSelector:
+                    matchControllerRef: true
+                  versioningConfiguration:
+                    - status: Suspended
+                providerConfigRef:
+                  name: default
+            patches:
+              - type: FromCompositeFieldPath
+                fromFieldPath: "spec.location"
+                toFieldPath: "spec.forProvider.region"
+                transforms:
+                  - type: map
+                    map:
+                      EU: "eu-north-1"
+                      US: "us-east-1"
+              - type: FromCompositeFieldPath
+                fromFieldPath: "spec.versioning"
+                toFieldPath: "spec.forProvider.versioningConfiguration[0].status"
+                transforms:
+                  - type: convert
+                    convert:
+                      toType: string
+                  - type: map
+                    map:
+                      "true": "Enabled"
+                      "false": "Suspended"
+              - type: FromCompositeFieldPath
+                fromFieldPath: "spec.providerName"
+                toFieldPath: "spec.providerConfigRef.name"
+          - name: BucketPublicAccessBlock
+            base:
+              apiVersion: s3.aws.upbound.io/v1beta1
+              kind: BucketPublicAccessBlock
+              spec:
+                forProvider:
+                  region: us-east-1
+                  bucketSelector:
+                    matchControllerRef: true
+                  blockPublicAcls: true
+                  blockPublicPolicy: true
+                  ignorePublicAcls: true
+                  restrictPublicBuckets: true
+                providerConfigRef:
+                  name: default
+            patches:
+              - type: FromCompositeFieldPath
+                fromFieldPath: "spec.location"
+                toFieldPath: "spec.forProvider.region"
+                transforms:
+                  - type: map
+                    map:
+                      EU: "eu-north-1"
+                      US: "us-east-1"
+              - type: FromCompositeFieldPath
+                fromFieldPath: "spec.providerName"
+                toFieldPath: "spec.providerConfigRef.name"
+  compositeTypeRef:
+    apiVersion: platform.hooli.tech/v1alpha1
+    kind: XBucket

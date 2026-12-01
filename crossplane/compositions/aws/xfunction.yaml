@@ -1,0 +1,118 @@
+apiVersion: apiextensions.crossplane.io/v1
+kind: Composition
+metadata:
+  name: xfunctions.aws.platform.hooli.tech
+spec:
+  mode: Pipeline
+  pipeline:
+    - step: patch-and-transform
+      functionRef:
+        name: function-patch-and-transform
+      input:
+        apiVersion: pt.fn.crossplane.io/v1beta1
+        kind: Resources
+        resources:
+          - name: LambdaExecutionRole
+            base:
+              apiVersion: iam.aws.upbound.io/v1beta1
+              kind: Role
+              spec:
+                forProvider:
+                  assumeRolePolicy: |
+                    {
+                      "Version": "2012-10-17",
+                      "Statement": [
+                        {
+                          "Effect": "Allow",
+                          "Principal": {
+                            "Service": "lambda.amazonaws.com"
+                          },
+                          "Action": "sts:AssumeRole"
+                        }
+                      ]
+                    }
+                  tags: {}
+                providerConfigRef:
+                  name: default
+            patches:
+              - type: FromCompositeFieldPath
+                fromFieldPath: "spec.tags"
+                toFieldPath: "spec.forProvider.tags"
+                policy:
+                  mergeOptions:
+                    strategy: MergeMap
+              - type: FromCompositeFieldPath
+                fromFieldPath: "spec.providerName"
+                toFieldPath: "spec.providerConfigRef.name"
+
+          - name: LambdaBasicExecutionAttachment
+            base:
+              apiVersion: iam.aws.upbound.io/v1beta1
+              kind: RolePolicyAttachment
+              spec:
+                forProvider:
+                  policyArn: arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+                  roleSelector:
+                    matchControllerRef: true
+                providerConfigRef:
+                  name: default
+            patches:
+              - type: FromCompositeFieldPath
+                fromFieldPath: "spec.providerName"
+                toFieldPath: "spec.providerConfigRef.name"
+
+          - name: LambdaFunction
+            base:
+              apiVersion: lambda.aws.upbound.io/v1beta1
+              kind: Function
+              spec:
+                forProvider:
+                  region: us-east-1
+                  runtime: python3.12
+                  handler: index.handler
+                  memorySize: 128
+                  timeout: 10
+                  roleSelector:
+                    matchControllerRef: true
+                  tags: {}
+                providerConfigRef:
+                  name: default
+            patches:
+              - type: FromCompositeFieldPath
+                fromFieldPath: "spec.location"
+                toFieldPath: "spec.forProvider.region"
+                transforms:
+                  - type: map
+                    map:
+                      EU: "eu-north-1"
+                      US: "us-east-1"
+              - type: FromCompositeFieldPath
+                fromFieldPath: "spec.runtime"
+                toFieldPath: "spec.forProvider.runtime"
+              - type: FromCompositeFieldPath
+                fromFieldPath: "spec.handler"
+                toFieldPath: "spec.forProvider.handler"
+              - type: FromCompositeFieldPath
+                fromFieldPath: "spec.s3Bucket"
+                toFieldPath: "spec.forProvider.s3Bucket"
+              - type: FromCompositeFieldPath
+                fromFieldPath: "spec.s3Key"
+                toFieldPath: "spec.forProvider.s3Key"
+              - type: FromCompositeFieldPath
+                fromFieldPath: "spec.memorySize"
+                toFieldPath: "spec.forProvider.memorySize"
+              - type: FromCompositeFieldPath
+                fromFieldPath: "spec.timeout"
+                toFieldPath: "spec.forProvider.timeout"
+              - type: FromCompositeFieldPath
+                fromFieldPath: "spec.tags"
+                toFieldPath: "spec.forProvider.tags"
+                policy:
+                  mergeOptions:
+                    strategy: MergeMap
+              - type: FromCompositeFieldPath
+                fromFieldPath: "spec.providerName"
+                toFieldPath: "spec.providerConfigRef.name"
+  compositeTypeRef:
+    apiVersion: platform.hooli.tech/v1alpha1
+    kind: XFunction

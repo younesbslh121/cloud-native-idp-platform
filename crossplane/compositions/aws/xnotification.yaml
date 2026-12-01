@@ -1,0 +1,50 @@
+apiVersion: apiextensions.crossplane.io/v1
+kind: Composition
+metadata:
+  name: xnotifications.aws.platform.hooli.tech
+spec:
+  mode: Pipeline
+  pipeline:
+    - step: patch-and-transform
+      functionRef:
+        name: function-patch-and-transform
+      input:
+        apiVersion: pt.fn.crossplane.io/v1beta1
+        kind: Resources
+        resources:
+          - name: SNSTopic
+            base:
+              apiVersion: sns.aws.upbound.io/v1beta1
+              kind: Topic
+              metadata:
+                name: crossplane-sns-topic
+              spec:
+                forProvider:
+                  region: us-east-1
+                  tags: {}
+                providerConfigRef:
+                  name: default
+            patches:
+              - type: FromCompositeFieldPath
+                fromFieldPath: "spec.location"
+                toFieldPath: "spec.forProvider.region"
+                transforms:
+                  - type: map
+                    map:
+                      EU: "eu-north-1"
+                      US: "us-east-1"
+              - type: FromCompositeFieldPath
+                fromFieldPath: "spec.displayName"
+                toFieldPath: "spec.forProvider.displayName"
+              - type: FromCompositeFieldPath
+                fromFieldPath: "spec.tags"
+                toFieldPath: "spec.forProvider.tags"
+                policy:
+                  mergeOptions:
+                    strategy: MergeMap
+              - type: FromCompositeFieldPath
+                fromFieldPath: "spec.providerName"
+                toFieldPath: "spec.providerConfigRef.name"
+  compositeTypeRef:
+    apiVersion: platform.hooli.tech/v1alpha1
+    kind: XNotification

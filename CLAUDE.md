@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-This is a **Platform Engineering BACK Stack** - a local development environment combining (B)ackstage, (A)rgoCD, (C)rossplane, and (K)yverno to create an Internal Developer Platform (IDP). The stack runs on a local Kubernetes cluster (kind) and demonstrates GitOps patterns, infrastructure abstraction, and policy enforcement.
+This is a **Platform Engineering BACK Stack** - a local development environment combining (B)ackstage, (A)rgoCD, (C)rossplane, and (K)yverno to create an Internal Developer Platform (IDP). The stack runs on a local Kubernetes cluster (kind) and provisions **real AWS resources** via Crossplane using Free Tier.
 
 ## Architecture
 
@@ -14,8 +14,8 @@ This is a **Platform Engineering BACK Stack** - a local development environment 
 2. **Scaffolder templates** create PRs with Crossplane claims
 3. **GitHub Actions** validate claims against Kyverno policies
 4. **ArgoCD** syncs approved claims from Git to Kubernetes cluster
-5. **Crossplane** provisions infrastructure (AWS SQS queues via LocalStack)
-6. **Kyverno** enforces policies at admission time
+5. **Crossplane** provisions real AWS infrastructure (SQS, S3, DynamoDB, SNS)
+6. **Kyverno** enforces policies at admission time (including Free Tier guardrails)
 
 ### Key Patterns
 
@@ -33,22 +33,37 @@ This is a **Platform Engineering BACK Stack** - a local development environment 
 │   ├── backstage/      # Deploys Backstage to cluster
 │   ├── crossplane/     # Installs Crossplane, providers, and provider configs
 │   ├── crossview/      # Deploys Crossplane visualization tool
-│   ├── kyverno/        # Installs Kyverno policy engine
-│   └── localstack/     # Deploys LocalStack for AWS emulation
+│   └── kyverno/        # Installs Kyverno policy engine
 ├── argocd/
 │   ├── apps.yaml       # App of Apps - references all applications
 │   ├── apps/           # Individual ArgoCD Application definitions
 │   └── crossplane-system.yaml
 ├── crossplane/
 │   ├── xrds/           # CompositeResourceDefinitions (platform APIs)
-│   ├── compositions/   # Implementations of XRDs (e.g., AWS SQS)
+│   │   ├── xqueue.yaml       # SQS Queue XRD
+│   │   ├── xbucket.yaml      # S3 Bucket XRD
+│   │   ├── xnosqltable.yaml  # DynamoDB Table XRD
+│   │   ├── xnotification.yaml # SNS Topic XRD
+│   │   └── xfunction.yaml    # Lambda Function XRD
+│   ├── compositions/   # Implementations of XRDs (AWS provider)
+│   │   └── aws/
+│   │       ├── xqueue.yaml
+│   │       ├── xbucket.yaml
+│   │       ├── xnosqltable.yaml
+│   │       ├── xnotification.yaml
+│   │       └── xfunction.yaml
 │   ├── claims/         # Actual infrastructure requests from users
-│   ├── providers/      # Crossplane provider installations
-│   └── providers-config/ # Provider authentication configs
+│   ├── providers/      # Crossplane provider installations (SQS, S3, DynamoDB, SNS, Lambda, IAM)
+│   └── providers-config/ # AWS provider authentication config
 ├── kyverno/            # ClusterPolicy definitions
+│   ├── validate-xqueue-fields.yaml
+│   ├── validate-xbucket-fields.yaml
+│   ├── validate-xnosqltable-fields.yaml
+│   └── validate-xnotification-fields.yaml
 ├── backstage/          # Backstage monorepo
 │   ├── packages/       # app/ and backend/
 │   ├── catalog/        # Service catalog and templates
+│   │   └── templates/  # Scaffolder templates (xqueue, xbucket, xnosqltable, xnotification)
 │   ├── app-config.yaml # Main Backstage configuration
 │   └── Makefile        # Helper commands
 └── api-server/         # Example Go app for creating Crossplane claims
@@ -86,7 +101,7 @@ yarn prettier:check  # Check formatting
 
 The Backstage instance requires specific environment configuration:
 
-- Create `.env` file in root with `GITHUB_TOKEN` (for catalog ingestion and PR creation)
+- Create `.env` file in root with `GITHUB_TOKEN`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, and `AWS_DEFAULT_REGION`
 - After running `make up`, run `make setup-local-config` to generate `backstage/app-config.local.yaml` with cluster credentials
 - Start Backstage with `cd backstage && yarn start`
 - Access at http://localhost:3000 (login as Guest)
@@ -97,8 +112,14 @@ The Backstage instance requires specific environment configuration:
 # View Crossplane resources
 kubectl get xrd                           # View XRDs (API definitions)
 kubectl get composition                   # View Compositions (implementations)
-kubectl get xqueueclaim -A               # View claims (user requests)
-kubectl get queue.sqs.aws.upbound.io -A  # View actual AWS resources
+kubectl get xqueueclaim -A               # View SQS queue claims
+kubectl get xbucketclaim -A              # View S3 bucket claims
+kubectl get xnosqltableclaim -A          # View DynamoDB table claims
+kubectl get xnotificationclaim -A        # View SNS topic claims
+kubectl get queue.sqs.aws.upbound.io -A  # View actual AWS SQS resources
+kubectl get bucket.s3.aws.upbound.io -A  # View actual AWS S3 resources
+kubectl get table.dynamodb.aws.upbound.io -A  # View actual DynamoDB resources
+kubectl get topic.sns.aws.upbound.io -A  # View actual SNS resources
 
 # Debug Crossplane issues
 kubectl describe xqueueclaim <name> -n <namespace>  # Check claim status
@@ -126,6 +147,25 @@ kyverno apply ./kyverno --resource ./crossplane/claims
 # View policies in cluster
 kubectl get clusterpolicy
 kubectl describe clusterpolicy validate-xqueue-fields
+kubectl describe clusterpolicy validate-xbucket-fields
+kubectl describe clusterpolicy validate-xnosqltable-fields
+kubectl describe clusterpolicy validate-xnotification-fields
+```
+
+### Cleaning Up AWS Resources
+
+```bash
+# Delete all claims (this will trigger Crossplane to delete AWS resources)
+kubectl delete xqueueclaim --all
+kubectl delete xbucketclaim --all
+kubectl delete xnosqltableclaim --all
+kubectl delete xnotificationclaim --all
+
+# Verify resources are deleted
+aws sqs list-queues --region us-east-1
+aws s3 ls
+aws dynamodb list-tables --region us-east-1
+aws sns list-topics --region us-east-1
 ```
 
 ## Development Workflows
@@ -134,7 +174,7 @@ kubectl describe clusterpolicy validate-xqueue-fields
 
 1. **Via Backstage Template** (Recommended):
    - Navigate to http://localhost:3000/create
-   - Use "Create XQueue Claim" template
+   - Choose from: Create XQueue Claim, Create S3 Bucket, Create DynamoDB Table, Create SNS Topic
    - Fill in form → creates PR automatically
 
 2. **Manually**:
@@ -145,7 +185,7 @@ kubectl describe clusterpolicy validate-xqueue-fields
 ### Creating a New Crossplane XRD
 
 1. Define XRD in `/crossplane/xrds/<name>.yaml`
-2. Create Composition in `/crossplane/compositions/<provider>/<name>.yaml`
+2. Create Composition in `/crossplane/compositions/aws/<name>.yaml`
 3. Create Backstage template in `/backstage/catalog/templates/<name>/template.yaml`
 4. Add Kyverno policy in `/kyverno/validate-<name>-fields.yaml`
 5. Update ArgoCD to watch new resource (if needed)
@@ -177,10 +217,10 @@ Templates are located in `/backstage/catalog/templates/`. Each template:
 
 ### Provider Configuration
 
-- Crossplane providers use LocalStack by default (`default` provider config)
-- LocalStack endpoint: http://localstack.localstack-system.svc.cluster.local:4566
-- LocalStack credentials are dummy values (test/test) per AWS local development standards
-- To use real AWS: create new provider config, update compositions to reference it
+- Crossplane providers use real AWS credentials stored in a Kubernetes Secret
+- AWS endpoint: Real AWS API (no emulator)
+- Credentials are managed via IAM user `crossplane-idp-user`
+- **Never commit AWS credentials to Git** — they are stored in `.env` (gitignored) and loaded into the Kubernetes Secret `aws-secret` by `.bootstrap/crossplane/up.sh`.
 
 ### Policy Validation
 
@@ -198,8 +238,13 @@ Ensure both are kept in sync. If you modify XRD schemas, update corresponding Ky
 - Crossplane: `crossplane-system`
 - Crossview: `crossview-system`
 - Kyverno: `kyverno-system`
-- LocalStack: `localstack-system`
 - Claims: deployed in namespace specified in claim YAML (e.g., `default`)
+
+### AWS Free Tier Guardrails
+
+- Kyverno policies enforce Free Tier limits (e.g., DynamoDB billing mode, S3 ACL restrictions)
+- Always clean up claims when done experimenting
+- Monitor AWS billing dashboard periodically
 
 ## Testing
 
@@ -226,8 +271,9 @@ kyverno apply ./kyverno --resource ./crossplane/claims/my-claim.yaml
 
 1. Create a test claim YAML
 2. Apply to cluster: `kubectl apply -f test-claim.yaml`
-3. Watch resources: `kubectl get xqueue,queue -A --watch`
+3. Watch resources: `kubectl get xqueue,xbucket,xnosqltable,xnotification -A --watch`
 4. Check events: `kubectl describe xqueueclaim <name> -n <namespace>`
+5. Verify on AWS: `aws sqs list-queues --region us-east-1`
 
 ## Commit Message Convention
 
@@ -240,7 +286,8 @@ Follow [Conventional Commits](https://www.conventionalcommits.org/):
 
 Examples:
 
-- `feat(xrd): add NoSQL database XRD`
+- `feat(xrd): add S3 bucket XRD`
+- `feat(xrd): add DynamoDB table XRD`
 - `fix(backstage): correct template validation`
 - `chore(argocd): update targetRevision to HEAD`
 - `docs(readme): update setup instructions`
@@ -257,7 +304,8 @@ Examples:
 
 - Check provider logs: `kubectl logs -n crossplane-system -l pkg.crossplane.io/provider=provider-aws-sqs`
 - Verify provider config: `kubectl get providerconfig default -o yaml`
-- Check LocalStack is running: `kubectl get pod -n localstack-system`
+- Check AWS credentials: `aws sts get-caller-identity`
+- Verify IAM permissions for the `crossplane-idp-user`
 
 ### ArgoCD not syncing
 

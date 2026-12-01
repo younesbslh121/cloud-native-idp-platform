@@ -7,5 +7,9 @@ spec:
   type: url
   targets:
     - ./templates/xqueue-claim/template.yaml
+    - ./templates/xbucket-claim/template.yaml
+    - ./templates/xnosqltable-claim/template.yaml
+    - ./templates/xnotification-claim/template.yaml
+    - ./templates/xfunction-claim/template.yaml
     - ./components.yaml
     - ../examples/org.yaml

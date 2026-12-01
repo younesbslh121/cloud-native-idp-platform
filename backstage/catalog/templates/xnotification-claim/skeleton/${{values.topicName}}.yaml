@@ -1,0 +1,9 @@
+apiVersion: platform.hooli.tech/v1alpha1
+kind: XNotificationClaim
+metadata:
+  name: ${{values.topicName}}
+spec:
+  location: ${{values.location}}
+  providerName: ${{values.providerName}}
+  displayName: ${{values.displayName}}
+  tags: ${{values.tags}}

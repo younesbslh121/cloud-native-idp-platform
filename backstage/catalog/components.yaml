@@ -17,8 +17,8 @@ spec:
 apiVersion: backstage.io/v1alpha1
 kind: System
 metadata:
-  name: localstack
-  description: Represents the local development environment that emulates AWS services through LocalStack for testing infrastructure provisioning and integrations.
+  name: aws
+  description: Represents the real AWS cloud environment used for provisioning infrastructure resources via Crossplane (Free Tier).
 spec:
   owner: guests
 ---
@@ -71,15 +71,57 @@ spec:
 apiVersion: backstage.io/v1alpha1
 kind: Component
 metadata:
-  name: localstack
-  description: LocalStack simulates AWS cloud services locally, enabling development and testing of infrastructure components without requiring access to real AWS environments.
-  annotations:
-    backstage.io/kubernetes-id: localstack
+  name: aws-sqs
+  description: Amazon SQS queues provisioned via Crossplane for message queuing workloads on real AWS Free Tier.
 spec:
-  type: service
+  type: resource
   lifecycle: production
   owner: guests
-  system: localstack
+  system: aws
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: aws-s3
+  description: Amazon S3 buckets provisioned via Crossplane for object storage on real AWS Free Tier.
+spec:
+  type: resource
+  lifecycle: production
+  owner: guests
+  system: aws
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: aws-dynamodb
+  description: Amazon DynamoDB tables provisioned via Crossplane for NoSQL database needs on real AWS Free Tier.
+spec:
+  type: resource
+  lifecycle: production
+  owner: guests
+  system: aws
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: aws-sns
+  description: Amazon SNS topics provisioned via Crossplane for pub/sub messaging on real AWS Free Tier.
+spec:
+  type: resource
+  lifecycle: production
+  owner: guests
+  system: aws
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: aws-lambda
+  description: AWS Lambda functions and IAM execution roles provisioned via Crossplane on real AWS Free Tier.
+spec:
+  type: resource
+  lifecycle: production
+  owner: guests
+  system: aws
 ---
 apiVersion: backstage.io/v1alpha1
 kind: Component
@@ -119,4 +161,3 @@ spec:
   lifecycle: production
   owner: guests
   system: crossview
-

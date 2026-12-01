@@ -9,6 +9,14 @@ import {
   SchedulerServiceTaskRunner,
 } from '@backstage/backend-plugin-api';
 
+const CLAIM_PLURALS = [
+  'xqueuesclaim',
+  'xbucketsclaim',
+  'xnosqltablesclaim',
+  'xnotificationsclaim',
+  'xfunctionsclaim',
+] as const;
+
 export class CrossplaneEntityProvider implements EntityProvider {
   private connection?: EntityProviderConnection;
 
@@ -95,32 +103,34 @@ export class CrossplaneEntityProvider implements EntityProvider {
 
     const customObjectsApi = kc.makeApiClient(k8sClient.CustomObjectsApi);
 
-    let claims;
-    try {
-      const res = await customObjectsApi.listNamespacedCustomObject({
-        group: 'platform.hooli.tech',
-        version: 'v1alpha1',
-        plural: 'xqueuesclaim',
-        namespace: 'crossplane-system',
-      });
-
-      claims = res.items;
-    } catch (err: any) {
-      this.opts.logger.error(
-        `[${this.getProviderName()}] Failed to fetch claims from ${clusterName} cluster`,
-        err,
-      );
-      return;
+    const allClaims: any[] = [];
+    for (const plural of CLAIM_PLURALS) {
+      try {
+        const res = await customObjectsApi.listNamespacedCustomObject({
+          group: 'platform.hooli.tech',
+          version: 'v1alpha1',
+          plural,
+          namespace: 'crossplane-system',
+        });
+        if (res.items?.length) {
+          allClaims.push(...res.items);
+        }
+      } catch (err: any) {
+        this.opts.logger.warn(
+          `[${this.getProviderName()}] Failed to fetch ${plural} from ${clusterName} cluster`,
+          err,
+        );
+      }
     }
 
-    if (!claims?.length) {
+    if (!allClaims.length) {
       this.opts.logger.warn(
         `[${this.getProviderName()}] No claims found in cluster ${clusterName}`,
       );
       return;
     }
 
-    const entities = this.toEntities(claims);
+    const entities = this.toEntities(allClaims);
     const locationKey = `bootstrap:${this.getProviderName()}`;
 
     await this.connection?.applyMutation({
@@ -152,6 +162,7 @@ export class CrossplaneEntityProvider implements EntityProvider {
       const lastSynced = claim.status?.conditions?.find(
         (c: any) => c.type === 'Synced',
       )?.lastTransitionTime;
+      const claimKind = (claim.kind ?? 'XQueueClaim').toLowerCase();
 
       return {
         apiVersion: 'backstage.io/v1alpha1',
@@ -159,7 +170,7 @@ export class CrossplaneEntityProvider implements EntityProvider {
         metadata: {
           name: claim.metadata.name,
           namespace: 'default',
-          description: `Crossplane XQueueClaim provisioned with provider ${claim.spec.providerName}`,
+          description: `Crossplane ${claim.kind ?? 'Claim'} provisioned with provider ${claim.spec.providerName}`,
           annotations: {
             'backstage.io/kubernetes-id': claim.metadata.name,
             'backstage.io/managed-by-location': `bootstrap:${this.getProviderName()}`,
@@ -170,15 +181,13 @@ export class CrossplaneEntityProvider implements EntityProvider {
           ),
         },
         spec: {
-          type: 'xqueueclaim',
+          type: claimKind,
           system: 'infrastructure',
           owner: 'guests',
           lifecycle: 'production',
           provider: claim.spec.providerName,
           location: claim.spec.location,
-          maxMessageSize: claim.spec.maxMessageSize,
-          visibilityTimeoutSeconds: claim.spec.visibilityTimeoutSeconds,
-          queueName: claim.spec.resourceRef?.name,
+          resourceName: claim.spec.resourceRef?.name,
           status: statusConditions,
           createdAt,
           lastSynced,

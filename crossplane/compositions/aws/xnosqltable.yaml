@@ -1,0 +1,61 @@
+apiVersion: apiextensions.crossplane.io/v1
+kind: Composition
+metadata:
+  name: xnosqltables.aws.platform.hooli.tech
+spec:
+  mode: Pipeline
+  pipeline:
+    - step: patch-and-transform
+      functionRef:
+        name: function-patch-and-transform
+      input:
+        apiVersion: pt.fn.crossplane.io/v1beta1
+        kind: Resources
+        resources:
+          - name: DynamoDBTable
+            base:
+              apiVersion: dynamodb.aws.upbound.io/v1beta2
+              kind: Table
+              metadata:
+                name: crossplane-dynamodb-table
+              spec:
+                forProvider:
+                  region: us-east-1
+                  billingMode: PAY_PER_REQUEST
+                  hashKey: id
+                  attribute:
+                    - name: id
+                      type: S
+                  tags: {}
+                providerConfigRef:
+                  name: default
+            patches:
+              - type: FromCompositeFieldPath
+                fromFieldPath: "spec.location"
+                toFieldPath: "spec.forProvider.region"
+                transforms:
+                  - type: map
+                    map:
+                      EU: "eu-north-1"
+                      US: "us-east-1"
+              - type: FromCompositeFieldPath
+                fromFieldPath: "spec.hashKey"
+                toFieldPath: "spec.forProvider.hashKey"
+              - type: FromCompositeFieldPath
+                fromFieldPath: "spec.hashKey"
+                toFieldPath: "spec.forProvider.attribute[0].name"
+              - type: FromCompositeFieldPath
+                fromFieldPath: "spec.billingMode"
+                toFieldPath: "spec.forProvider.billingMode"
+              - type: FromCompositeFieldPath
+                fromFieldPath: "spec.tags"
+                toFieldPath: "spec.forProvider.tags"
+                policy:
+                  mergeOptions:
+                    strategy: MergeMap
+              - type: FromCompositeFieldPath
+                fromFieldPath: "spec.providerName"
+                toFieldPath: "spec.providerConfigRef.name"
+  compositeTypeRef:
+    apiVersion: platform.hooli.tech/v1alpha1
+    kind: XNoSQLTable

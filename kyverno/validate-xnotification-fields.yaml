@@ -1,0 +1,23 @@
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: validate-xnotification-fields
+spec:
+  validationFailureAction: Enforce
+  background: true
+  rules:
+    - name: deny-invalid-location
+      match:
+        resources:
+          kinds:
+            - platform.hooli.tech/v1alpha1/XNotificationClaim
+      validate:
+        message: "Invalid location: only 'EU' or 'US' are allowed in spec.location"
+        deny:
+          conditions:
+            all:
+              - key: "{{ request.object.spec.location }}"
+                operator: AllNotIn
+                value:
+                  - "EU"
+                  - "US"

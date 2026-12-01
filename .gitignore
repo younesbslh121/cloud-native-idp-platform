@@ -21,7 +21,8 @@ Thumbs.db
 *.out
 *.err
 
-# Ignore env files
+# Ignore env and credential files
 
 .env*
 !.env.example
+*aws-credentials.txt

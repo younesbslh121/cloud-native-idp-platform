@@ -1,0 +1,95 @@
+apiVersion: scaffolder.backstage.io/v1beta3
+kind: Template
+metadata:
+  name: create-xbucket-claim
+  title: Create S3 Bucket
+  description: Creates a Crossplane XBucketClaim for an AWS S3 bucket and opens a PR with the YAML.
+spec:
+  owner: guests
+  type: infrastructure
+
+  parameters:
+    - title: S3 Bucket Configuration
+      required: [bucketName, location, providerName]
+      properties:
+        bucketName:
+          type: string
+          title: Bucket name
+          pattern: '^[a-z0-9]+(-[a-z0-9]+)*$'
+          description: Must be in kebab-case (e.g. "my-bucket-name"). AWS S3 bucket names must be globally unique.
+          errorMessage: Bucket name must be in kebab-case, using only lowercase letters, numbers, and hyphens.
+        location:
+          type: string
+          title: Location
+          enum: [EU, US]
+        providerName:
+          type: string
+          title: Provider Name
+          description: Select the AWS provider configuration to use.
+          enum:
+            - default
+          enumNames:
+            - AWS (Real)
+        versioning:
+          type: boolean
+          title: Enable Versioning
+          default: false
+          description: Enable S3 bucket versioning to keep multiple versions of objects.
+        acl:
+          type: string
+          title: Access Control
+          enum:
+            - private
+            - public-read
+          default: private
+          description: Bucket access control. Use 'private' for security.
+        tags:
+          type: object
+          title: Tags (optional)
+          description: Key-value tags to help identify or categorize the bucket.
+          additionalProperties:
+            type: string
+          default: {}
+
+  steps:
+    - id: fetch-template
+      name: Render local XBucketClaim template
+      action: fetch:template
+      input:
+        url: ./skeleton
+        targetPath: ./output
+        values:
+          bucketName: ${{ parameters.bucketName }}
+          location: ${{ parameters.location }}
+          providerName: ${{ parameters.providerName }}
+          versioning: ${{ parameters.versioning }}
+          acl: ${{ parameters.acl }}
+          tags: ${{ parameters.tags }}
+
+    - id: publish-pr
+      name: Publish to GitHub
+      action: publish:github:pull-request
+      input:
+        repoUrl: github.com?repo=cloud-native-idp-platform&owner=younesbslh121
+        branchName: feature/add-xbucket-${{ parameters.bucketName }}
+        title: 'feat(xbucket): add claim for ${{ parameters.bucketName }}'
+        description: |
+          This PR was automatically created via [Backstage Scaffolder](https://backstage.io/).
+
+          A new **XBucketClaim** has been scaffolded with the following configuration:
+
+          - **Bucket Name**: `${{ parameters.bucketName }}`
+          - **Location**: `${{ parameters.location }}`
+          - **Provider**: `${{ parameters.providerName }}`
+          - **Versioning**: `${{ parameters.versioning }}`
+          - **ACL**: `${{ parameters.acl }}`
+
+          > Tags and additional configuration can be found in the generated YAML file.
+        sourcePath: ./output
+        targetPath: crossplane/claims
+
+  output:
+    links:
+      - title: View Pull Request
+        icon: github
+        url: ${{ steps['publish-pr'].output.remoteUrl }}

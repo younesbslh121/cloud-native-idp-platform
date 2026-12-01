@@ -20,7 +20,7 @@ spec:
                 name: crossplane-quickstart-sqs-queue
               spec:
                 forProvider:
-                  region: us-east-2
+                  region: us-east-1
                   tags: {}
                   visibilityTimeoutSeconds: 30
                   maxMessageSize: 262144
@@ -34,7 +34,7 @@ spec:
                   - type: map
                     map:
                       EU: "eu-north-1"
-                      US: "us-east-2"
+                      US: "us-east-1"
               - type: FromCompositeFieldPath
                 fromFieldPath: "spec.tags"
                 toFieldPath: "spec.forProvider.tags"
