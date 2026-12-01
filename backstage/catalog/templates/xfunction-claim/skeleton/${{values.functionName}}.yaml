@@ -1,14 +1,19 @@
 apiVersion: platform.hooli.tech/v1alpha1
 kind: XFunctionClaim
 metadata:
-  name: ${{values.functionName}}
+  name: ${{ values.functionName }}
 spec:
-  location: ${{values.location}}
-  providerName: ${{values.providerName}}
-  runtime: ${{values.runtime}}
-  handler: ${{values.handler}}
-  s3Bucket: ${{values.s3Bucket}}
-  s3Key: ${{values.s3Key}}
-  memorySize: ${{values.memorySize}}
-  timeout: ${{values.timeout}}
-  tags: ${{values.tags}}
+  location: ${{ values.location }}
+  providerName: ${{ values.providerName }}
+  runtime: ${{ values.runtime }}
+  handler: ${{ values.handler }}
+  s3Bucket: ${{ values.s3Bucket }}
+  s3Key: ${{ values.s3Key }}
+  memorySize: ${{ values.memorySize }}
+  timeout: ${{ values.timeout }}
+{%- if values.tags %}
+  tags:
+{%- for key, val in values.tags %}
+    ${{ key }}: ${{ val }}
+{%- endfor %}
+{%- endif %}

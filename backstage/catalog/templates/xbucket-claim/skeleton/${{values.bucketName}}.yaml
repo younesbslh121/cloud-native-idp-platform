@@ -1,10 +1,15 @@
 apiVersion: platform.hooli.tech/v1alpha1
 kind: XBucketClaim
 metadata:
-  name: ${{values.bucketName}}
+  name: ${{ values.bucketName }}
 spec:
-  location: ${{values.location}}
-  providerName: ${{values.providerName}}
-  versioning: ${{values.versioning}}
-  acl: ${{values.acl}}
-  tags: ${{values.tags}}
+  location: ${{ values.location }}
+  providerName: ${{ values.providerName }}
+  versioning: ${{ values.versioning }}
+  acl: ${{ values.acl }}
+{%- if values.tags %}
+  tags:
+{%- for key, val in values.tags %}
+    ${{ key }}: ${{ val }}
+{%- endfor %}
+{%- endif %}
