@@ -1,0 +1,8 @@
+apiVersion: platform.hooli.tech/v1alpha1
+kind: XNotificationClaim
+metadata:
+  name: snsyns
+spec:
+  location: EU
+  providerName: default
+  displayName: SNSfct
